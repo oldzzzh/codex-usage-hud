@@ -44,6 +44,31 @@ def extract_usage_snapshot(texts: list[str], now: datetime) -> UsageSnapshot | N
     return UsageSnapshot(five_hour, weekly) if five_hour and weekly else None
 
 
+def background_sync_from_codex() -> UsageSnapshot | None:
+    """Read already exposed Codex UI Automation text without user interaction."""
+    try:
+        from pywinauto import Desktop
+
+        texts: list[str] = []
+        for window in Desktop(backend="uia").windows():
+            try:
+                title = window.window_text()
+            except Exception:
+                continue
+            if title not in {"ChatGPT", "Codex"}:
+                continue
+            for control in window.descendants():
+                try:
+                    value = control.window_text().strip()
+                except Exception:
+                    continue
+                if value:
+                    texts.append(value)
+        return extract_usage_snapshot(texts, datetime.now())
+    except Exception:
+        return None
+
+
 def sync_from_codex() -> UsageSnapshot | None:
     """Open Codex's usage dialog, read it, then close the dialog with Escape.
 

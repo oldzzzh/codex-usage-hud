@@ -2,7 +2,6 @@
 
 import os
 import sys
-from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QTimer, QUrl
@@ -15,7 +14,7 @@ from .i18n import system_language
 from .process_monitor import codex_is_running
 from .preferences import DisplayMode, PreferenceStore
 from .startup import ensure_current_user_startup
-from .sync import UsageSnapshot, sync_from_codex
+from .sync import UsageSnapshot, background_sync_from_codex, sync_from_codex
 
 
 def _data_folder() -> Path:
@@ -31,6 +30,24 @@ def _rates(store: SnapshotStore, snapshot: UsageSnapshot) -> tuple[int | None, i
     )
 
 
+def read_automatic_snapshot() -> UsageSnapshot | None:
+    return background_sync_from_codex()
+
+
+def read_manual_snapshot() -> UsageSnapshot | None:
+    return sync_from_codex()
+
+
+def _align_to_codex(hud: HudWindow) -> None:
+    try:
+        from pywinauto import Desktop
+
+        codex = next(item for item in Desktop(backend="uia").windows() if item.window_text() in {"ChatGPT", "Codex"})
+        hud.align_to_codex(codex.rectangle())
+    except Exception:
+        return
+
+
 def main() -> int:
     app = QApplication(sys.argv)
     language = system_language()
@@ -39,42 +56,68 @@ def main() -> int:
     hud = HudWindow(language, preferences.load_mode())
     ensure_current_user_startup()
     store = SnapshotStore(folder / "history.jsonl")
+    last_snapshot: UsageSnapshot | None = None
+
+    def apply_snapshot(snapshot: UsageSnapshot) -> None:
+        nonlocal last_snapshot
+        last_snapshot = snapshot
+        store.append(UsagePoint("five_hour", snapshot.five_hour.remaining_percent, snapshot.five_hour.observed_at))
+        store.append(UsagePoint("weekly", snapshot.weekly.remaining_percent, snapshot.weekly.observed_at))
+        hud.render(snapshot, _rates(store, snapshot))
+        hud.show()
+        _align_to_codex(hud)
 
     def refresh() -> None:
         if not codex_is_running():
             hud.hide()
             return
-        snapshot = sync_from_codex()
-        if snapshot is None:
-            hud.hide()
+        snapshot = read_automatic_snapshot()
+        if snapshot is not None:
+            apply_snapshot(snapshot)
             return
-        store.append(UsagePoint("five_hour", snapshot.five_hour.remaining_percent, snapshot.five_hour.observed_at))
-        store.append(UsagePoint("weekly", snapshot.weekly.remaining_percent, snapshot.weekly.observed_at))
-        hud.render(snapshot, _rates(store, snapshot))
-        hud.show()
-        from pywinauto import Desktop
-        codex = next(item for item in Desktop(backend="uia").windows() if item.window_text() in {"ChatGPT", "Codex"})
-        hud.align_to_codex(codex.rectangle())
+        if last_snapshot is not None:
+            hud.render(last_snapshot, _rates(store, last_snapshot))
+            hud.show()
+            _align_to_codex(hud)
+
+    def manual_sync() -> None:
+        snapshot = read_manual_snapshot()
+        if snapshot is not None:
+            apply_snapshot(snapshot)
 
     hud.move(app.primaryScreen().availableGeometry().right() - hud.width() - 20, 24)
     refresh()
+
     tray = QSystemTrayIcon(app.style().standardIcon(QStyle.SP_ComputerIcon), app)
     menu = QMenu()
     mode_menu = menu.addMenu("显示模式" if language == "zh_CN" else "Display Mode")
-    compact = QAction("极简" if language == "zh_CN" else "Compact", tray); standard = QAction("标准" if language == "zh_CN" else "Standard", tray)
+    compact = QAction("极简" if language == "zh_CN" else "Compact", tray)
+    standard = QAction("标准" if language == "zh_CN" else "Standard", tray)
     for action, mode in ((compact, DisplayMode.COMPACT), (standard, DisplayMode.STANDARD)):
-        action.setCheckable(True); action.setChecked(preferences.load_mode() is mode)
-        action.triggered.connect(lambda checked, selected=mode: (preferences.save_mode(selected), hud.set_mode(selected), compact.setChecked(selected is DisplayMode.COMPACT), standard.setChecked(selected is DisplayMode.STANDARD)))
+        action.setCheckable(True)
+        action.setChecked(preferences.load_mode() is mode)
+        action.triggered.connect(
+            lambda checked, selected=mode: (
+                preferences.save_mode(selected),
+                hud.set_mode(selected),
+                compact.setChecked(selected is DisplayMode.COMPACT),
+                standard.setChecked(selected is DisplayMode.STANDARD),
+                refresh(),
+            )
+        )
         mode_menu.addAction(action)
+
+    sync_now = QAction("立即同步" if language == "zh_CN" else "Sync now", tray)
     show_hide = QAction("显示/隐藏" if language == "zh_CN" else "Show/Hide", tray)
     check_updates = QAction("检查更新" if language == "zh_CN" else "Check for updates", tray)
     open_folder = QAction("打开本地数据文件夹" if language == "zh_CN" else "Open local data folder", tray)
     quit_action = QAction("退出" if language == "zh_CN" else "Quit", tray)
+    sync_now.triggered.connect(manual_sync)
     show_hide.triggered.connect(lambda: hud.setVisible(not hud.isVisible()))
     check_updates.triggered.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/oldzzzh/codex-usage-hud/releases")))
     open_folder.triggered.connect(lambda: (folder.mkdir(parents=True, exist_ok=True), QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))))
     quit_action.triggered.connect(app.quit)
-    for action in (show_hide, check_updates, open_folder, quit_action):
+    for action in (sync_now, show_hide, check_updates, open_folder, quit_action):
         menu.addAction(action)
     tray.setContextMenu(menu)
     tray.show()
@@ -82,16 +125,18 @@ def main() -> int:
     sync_timer = QTimer()
     sync_timer.timeout.connect(refresh)
     sync_timer.start(5 * 60 * 1000)
+
     presence_timer = QTimer()
-    # A cheap process check gives the promised show/hide lifecycle without
-    # repeatedly stealing focus to read the Usage dialog.
+
     def watch_codex() -> None:
         if not codex_is_running():
             hud.hide()
         elif not hud.isVisible():
             refresh()
+
     presence_timer.timeout.connect(watch_codex)
     presence_timer.start(5 * 1000)
+
     countdown_timer = QTimer()
     countdown_timer.timeout.connect(hud.refresh_countdown)
     countdown_timer.start(60 * 1000)
