@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a reader, HUD, or installation problem.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include prompts, chats, source code, account details, or screenshots containing sensitive content.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: Include the HUD state and the Codex desktop version if known.
+    validations:
+      required: true

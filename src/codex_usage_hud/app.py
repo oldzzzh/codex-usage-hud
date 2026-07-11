@@ -1,27 +1,91 @@
-"""Launch a local preview of the Codex Usage HUD."""
+"""Application lifecycle: local sync, history, tray, and countdown refresh."""
 
+import os
 import sys
 from datetime import datetime
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QStyle
+from pathlib import Path
+
+from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtGui import QAction, QDesktopServices
+from PySide6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
+
+from .history import SnapshotStore, UsagePoint, consumption_rate
 from .hud import HudWindow
-from .sync import sync_from_codex
+from .i18n import system_language
+from .process_monitor import codex_is_running
 from .startup import ensure_current_user_startup
+from .sync import UsageSnapshot, sync_from_codex
+
+
+def _data_folder() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "CodexUsageHUD"
+
+
+def _rates(store: SnapshotStore, snapshot: UsageSnapshot) -> tuple[int | None, int | None]:
+    now = snapshot.five_hour.observed_at
+    points = store.load(now)
+    return (
+        consumption_rate(points, "five_hour", now),
+        consumption_rate(points, "weekly", now),
+    )
+
 
 def main() -> int:
-    app = QApplication(sys.argv); hud = HudWindow()
+    app = QApplication(sys.argv)
+    language = system_language()
+    hud = HudWindow(language)
     ensure_current_user_startup()
+    folder = _data_folder()
+    store = SnapshotStore(folder / "history.jsonl")
+
     def refresh() -> None:
+        if not codex_is_running():
+            hud.hide()
+            return
         snapshot = sync_from_codex()
-        if snapshot: hud.render(snapshot); hud.show()
-        else: hud.hide()
-    hud.move(app.primaryScreen().availableGeometry().right() - hud.width() - 20, 24); refresh()
+        if snapshot is None:
+            hud.hide()
+            return
+        store.append(UsagePoint("five_hour", snapshot.five_hour.remaining_percent, snapshot.five_hour.observed_at))
+        store.append(UsagePoint("weekly", snapshot.weekly.remaining_percent, snapshot.weekly.observed_at))
+        hud.render(snapshot, _rates(store, snapshot))
+        hud.show()
+
+    hud.move(app.primaryScreen().availableGeometry().right() - hud.width() - 20, 24)
+    refresh()
     tray = QSystemTrayIcon(app.style().standardIcon(QStyle.SP_ComputerIcon), app)
-    menu = QMenu(); show_action = QAction("显示/隐藏", tray); quit_action = QAction("退出", tray)
-    show_action.triggered.connect(lambda: hud.setVisible(not hud.isVisible())); quit_action.triggered.connect(app.quit)
-    menu.addAction(show_action); menu.addAction(quit_action); tray.setContextMenu(menu); tray.show()
-    timer = QTimer(); timer.timeout.connect(refresh); timer.start(5 * 60 * 1000)
+    menu = QMenu()
+    show_hide = QAction("显示/隐藏" if language == "zh_CN" else "Show/Hide", tray)
+    check_updates = QAction("检查更新" if language == "zh_CN" else "Check for updates", tray)
+    open_folder = QAction("打开本地数据文件夹" if language == "zh_CN" else "Open local data folder", tray)
+    quit_action = QAction("退出" if language == "zh_CN" else "Quit", tray)
+    show_hide.triggered.connect(lambda: hud.setVisible(not hud.isVisible()))
+    check_updates.triggered.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/oldzzzh/codex-usage-hud/releases")))
+    open_folder.triggered.connect(lambda: (folder.mkdir(parents=True, exist_ok=True), QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))))
+    quit_action.triggered.connect(app.quit)
+    for action in (show_hide, check_updates, open_folder, quit_action):
+        menu.addAction(action)
+    tray.setContextMenu(menu)
+    tray.show()
+
+    sync_timer = QTimer()
+    sync_timer.timeout.connect(refresh)
+    sync_timer.start(5 * 60 * 1000)
+    presence_timer = QTimer()
+    # A cheap process check gives the promised show/hide lifecycle without
+    # repeatedly stealing focus to read the Usage dialog.
+    def watch_codex() -> None:
+        if not codex_is_running():
+            hud.hide()
+        elif not hud.isVisible():
+            refresh()
+    presence_timer.timeout.connect(watch_codex)
+    presence_timer.start(5 * 1000)
+    countdown_timer = QTimer()
+    countdown_timer.timeout.connect(hud.refresh_countdown)
+    countdown_timer.start(60 * 1000)
     return app.exec()
 
-if __name__ == "__main__": raise SystemExit(main())
+
+if __name__ == "__main__":
+    raise SystemExit(main())
