@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from time import sleep
 
 from .domain import AllowanceSnapshot
 from .parsing import parse_percent, parse_reset_text
@@ -14,10 +15,13 @@ class UsageSnapshot:
 
 
 def _section(lines: list[str], start: str, end: str | None) -> list[str]:
-    begin = next((index for index, line in enumerate(lines) if start in line), None)
-    if begin is None:
+    compact_start = start.replace(" ", "")
+    starts = [index for index, line in enumerate(lines) if compact_start in line.replace(" ", "")]
+    if not starts:
         return []
-    finish = next((index for index in range(begin + 1, len(lines)) if end and end in lines[index]), len(lines))
+    begin = starts[-1]
+    compact_end = end.replace(" ", "") if end else None
+    finish = next((index for index in range(begin + 1, len(lines)) if compact_end and compact_end in lines[index].replace(" ", "")), len(lines))
     return lines[begin:finish]
 
 
@@ -33,3 +37,31 @@ def extract_usage_snapshot(texts: list[str], now: datetime) -> UsageSnapshot | N
     five_hour = _allowance("five_hour", _section(texts, "5 小时", "每周"), now)
     weekly = _allowance("weekly", _section(texts, "每周", None), now)
     return UsageSnapshot(five_hour, weekly) if five_hour and weekly else None
+
+
+def sync_from_codex() -> UsageSnapshot | None:
+    """Open Codex's usage dialog, read it, then close the dialog with Escape.
+
+    The offsets are relative to the actual Codex window: account avatar is at
+    the bottom-left; the first popup item is Usage.  No screenshot is written.
+    """
+    from pywinauto import Desktop, mouse
+
+    window = next((item for item in Desktop(backend="uia").windows() if item.window_text() in {"ChatGPT", "Codex"}), None)
+    if window is None:
+        return None
+    rect = window.rectangle()
+    mouse.click(coords=(rect.left + 64, rect.bottom - 65))
+    mouse.click(coords=(rect.left + 144, rect.bottom - 310))
+    sleep(0.5)
+    texts: list[str] = []
+    for control in window.descendants():
+        try:
+            value = control.window_text().strip()
+        except Exception:
+            continue
+        if value:
+            texts.append(value)
+    snapshot = extract_usage_snapshot(texts, datetime.now())
+    window.type_keys("{ESC}")
+    return snapshot
