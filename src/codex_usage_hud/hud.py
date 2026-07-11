@@ -1,6 +1,6 @@
 """Compact Apple-inspired two-rail usage HUD."""
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from .geometry import snap_side
@@ -9,11 +9,12 @@ from .sync import UsageSnapshot
 
 class HudWindow(QWidget):
     def __init__(self) -> None:
-        super().__init__(flags=Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setFixedSize(420, 104)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self._drag_offset: QPoint | None = None
         self._collapsed_side: str | None = None
+        self._full_width = 420
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 10, 14, 10)
         self.setStyleSheet("HudWindow{background:rgba(255,255,255,238);border:1px solid #e6e6e6;border-radius:16px} QLabel{color:#202124;font-family:'Segoe UI';font-size:12px} QProgressBar{border:0;background:#e9eaec;border-radius:3px;height:6px} QProgressBar::chunk{border-radius:3px}")
@@ -40,5 +41,15 @@ class HudWindow(QWidget):
         if event.button() == Qt.LeftButton:
             screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
             area = screen.availableGeometry(); side = snap_side(self.x() - area.x(), self.width(), area.width())
-            if side: self.move(area.x() if side == "left" else area.right() - self.width() + 1, self.y())
+            if side:
+                self._collapsed_side = side
+                self.setFixedWidth(6)
+                self.move(area.x() if side == "left" else area.right() - self.width() + 1, self.y())
             self._drag_offset = None
+
+    def enterEvent(self, event):
+        if self._collapsed_side:
+            side = self._collapsed_side; self.setFixedWidth(self._full_width)
+            screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen(); area = screen.availableGeometry()
+            self.move(area.x() if side == "left" else area.right() - self.width() + 1, self.y()); self._collapsed_side = None
+        super().enterEvent(event)
