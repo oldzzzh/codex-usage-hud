@@ -13,6 +13,7 @@ from .hud import HudWindow
 from .i18n import system_language
 from .process_monitor import codex_is_running
 from .preferences import DisplayMode, PreferenceStore
+from .snapshot_cache import SnapshotCache
 from .startup import ensure_current_user_startup
 from .sync import UsageSnapshot, background_sync_from_codex, sync_from_codex
 
@@ -69,11 +70,13 @@ def main() -> int:
     hud = HudWindow(language, preferences.load_mode())
     ensure_current_user_startup()
     store = SnapshotStore(folder / "history.jsonl")
-    last_snapshot: UsageSnapshot | None = None
+    cache = SnapshotCache(folder / "last_snapshot.json")
+    last_snapshot: UsageSnapshot | None = cache.load()
 
     def apply_snapshot(snapshot: UsageSnapshot) -> None:
         nonlocal last_snapshot
         last_snapshot = snapshot
+        cache.save(snapshot)
         store.append(UsagePoint("five_hour", snapshot.five_hour.remaining_percent, snapshot.five_hour.observed_at))
         store.append(UsagePoint("weekly", snapshot.weekly.remaining_percent, snapshot.weekly.observed_at))
         hud.render(snapshot, _rates(store, snapshot))
