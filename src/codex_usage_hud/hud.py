@@ -46,7 +46,7 @@ class HudWindow(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         rect = QRectF(0.5, 0.5, self.width() - 1, self.height() - 1)
-        painter.setBrush(QColor(28, 32, 38, 232))
+        painter.setBrush(QColor(28, 32, 38, 250))
         painter.setPen(QPen(QColor(255, 255, 255, 34), 1))
         painter.drawRoundedRect(rect, 10, 10)
 
