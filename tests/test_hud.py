@@ -1,19 +1,16 @@
 from PySide6.QtWidgets import QApplication
 
 from codex_usage_hud.hud import HudWindow
+from codex_usage_hud.preferences import DisplayMode
 
 
-def test_edge_collapse_hides_content_and_hover_expansion_restores_full_width() -> None:
+def test_user_selected_standard_mode_rebuilds_the_hud() -> None:
     app = QApplication.instance() or QApplication([])
     hud = HudWindow("en")
     hud.show()
     app.processEvents()
 
-    hud._collapse("left")
-
-    assert hud.width() == 6
-    assert not hud._content.isVisible()
-    hud._expand()
-    assert hud.width() == 420
-    assert hud._content.isVisible()
+    hud.set_mode(DisplayMode.STANDARD)
+    assert hud.row_count == 2
+    assert hud.height() == 76
     hud.close()

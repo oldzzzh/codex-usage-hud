@@ -13,6 +13,7 @@ from .history import SnapshotStore, UsagePoint, consumption_rate
 from .hud import HudWindow
 from .i18n import system_language
 from .process_monitor import codex_is_running
+from .preferences import DisplayMode, PreferenceStore
 from .startup import ensure_current_user_startup
 from .sync import UsageSnapshot, sync_from_codex
 
@@ -33,9 +34,10 @@ def _rates(store: SnapshotStore, snapshot: UsageSnapshot) -> tuple[int | None, i
 def main() -> int:
     app = QApplication(sys.argv)
     language = system_language()
-    hud = HudWindow(language)
-    ensure_current_user_startup()
     folder = _data_folder()
+    preferences = PreferenceStore(folder / "preferences.json")
+    hud = HudWindow(language, preferences.load_mode())
+    ensure_current_user_startup()
     store = SnapshotStore(folder / "history.jsonl")
 
     def refresh() -> None:
@@ -49,12 +51,24 @@ def main() -> int:
         store.append(UsagePoint("five_hour", snapshot.five_hour.remaining_percent, snapshot.five_hour.observed_at))
         store.append(UsagePoint("weekly", snapshot.weekly.remaining_percent, snapshot.weekly.observed_at))
         hud.render(snapshot, _rates(store, snapshot))
+        try:
+            from pywinauto import Desktop
+            codex = next(item for item in Desktop(backend="uia").windows() if item.window_text() in {"ChatGPT", "Codex"})
+            hud.align_to_codex(codex.rectangle())
+        except Exception:
+            pass
         hud.show()
 
     hud.move(app.primaryScreen().availableGeometry().right() - hud.width() - 20, 24)
     refresh()
     tray = QSystemTrayIcon(app.style().standardIcon(QStyle.SP_ComputerIcon), app)
     menu = QMenu()
+    mode_menu = menu.addMenu("显示模式" if language == "zh_CN" else "Display Mode")
+    compact = QAction("极简" if language == "zh_CN" else "Compact", tray); standard = QAction("标准" if language == "zh_CN" else "Standard", tray)
+    for action, mode in ((compact, DisplayMode.COMPACT), (standard, DisplayMode.STANDARD)):
+        action.setCheckable(True); action.setChecked(preferences.load_mode() is mode)
+        action.triggered.connect(lambda checked, selected=mode: (preferences.save_mode(selected), hud.set_mode(selected), compact.setChecked(selected is DisplayMode.COMPACT), standard.setChecked(selected is DisplayMode.STANDARD)))
+        mode_menu.addAction(action)
     show_hide = QAction("显示/隐藏" if language == "zh_CN" else "Show/Hide", tray)
     check_updates = QAction("检查更新" if language == "zh_CN" else "Check for updates", tray)
     open_folder = QAction("打开本地数据文件夹" if language == "zh_CN" else "Open local data folder", tray)

@@ -1,127 +1,63 @@
-"""Compact, edge-aware two-rail HUD."""
+"""Codex titlebar-aligned compact and standard usage overlay."""
 
 from datetime import datetime
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
-from .geometry import snap_side
-from .presentation import format_rate, format_reset_countdown
+from .preferences import DisplayMode
+from .presentation import format_reset_countdown, usage_color
 from .sync import UsageSnapshot
 
 
 class HudWindow(QWidget):
-    _full_width = 420
-    _height = 104
-
-    def __init__(self, language: str) -> None:
+    def __init__(self, language: str, mode: DisplayMode = DisplayMode.COMPACT) -> None:
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
-        self._language = language
-        self._drag_offset: QPoint | None = None
-        self._edge_side: str | None = None
-        self._snapshot: UsageSnapshot | None = None
-        self._rates: tuple[int | None, int | None] = (None, None)
-        self.setFixedSize(self._full_width, self._height)
+        self._language, self._mode, self._snapshot = language, mode, None
+        self._rows: list[tuple[QProgressBar, QLabel, QLabel]] = []
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setStyleSheet(
-            "HudWindow{background:rgba(255,255,255,242);border:1px solid #e5e5e7;border-radius:16px}"
-            "QLabel{color:#1d1d1f;font-family:'Segoe UI';font-size:12px}"
-            "QProgressBar{border:0;background:#e9eaec;border-radius:3px;height:6px}"
-            "QProgressBar::chunk{border-radius:3px}"
-        )
-        self._content = QWidget(self)
-        root = QVBoxLayout(self._content)
-        root.setContentsMargins(14, 10, 14, 10)
-        root.setSpacing(8)
-        five_label = "5小时" if language == "zh_CN" else "5-hour"
-        weekly_label = "每周" if language == "zh_CN" else "Weekly"
-        self._rows = [self._row(root, five_label, "#2563eb"), self._row(root, weekly_label, "#0f9d8a")]
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(self._content)
+        self.setStyleSheet("HudWindow{background:rgba(28,32,38,235);border:1px solid #363b43;border-radius:10px} QLabel{color:#e5e7eb;font-family:'Segoe UI';font-size:11px} QProgressBar{border:0;background:#3a4049;border-radius:2px;height:4px} QProgressBar::chunk{border-radius:2px}")
+        self._build()
 
-    def _row(self, root: QVBoxLayout, label: str, color: str) -> tuple[QProgressBar, QLabel, QLabel]:
-        row = QHBoxLayout()
-        row.setSpacing(9)
-        name = QLabel(label)
-        name.setFixedWidth(42)
-        bar = QProgressBar()
-        bar.setTextVisible(False)
-        bar.setStyleSheet(f"QProgressBar::chunk{{background:{color}}}")
-        value = QLabel("--%")
-        value.setFixedWidth(34)
-        detail = QLabel("")
-        detail.setStyleSheet("QLabel{color:#6e6e73;font-size:11px}")
-        bar.setRange(0, 100)
-        bar.setFixedWidth(128)
-        row.addWidget(name)
-        row.addWidget(bar)
-        row.addWidget(value)
-        row.addWidget(detail, 1)
-        root.addLayout(row)
-        return bar, value, detail
+    @property
+    def row_count(self) -> int:
+        return len(self._rows)
 
-    def render(self, snapshot: UsageSnapshot, rates: tuple[int | None, int | None] = (None, None)) -> None:
-        self._snapshot = snapshot
-        self._rates = rates
+    def _build(self) -> None:
+        old = self.layout()
+        if old:
+            QWidget().setLayout(old)
+        self._rows = []
+        root = QVBoxLayout(self)
+        if self._mode is DisplayMode.COMPACT:
+            self.setFixedSize(180, 20); root.setContentsMargins(8, 2, 8, 2); root.addLayout(self._row("5h" if self._language == "en" else "5小时", True))
+        else:
+            self.setFixedSize(200, 76); root.setContentsMargins(10, 5, 10, 5); root.setSpacing(4)
+            root.addLayout(self._row("5-hour" if self._language == "en" else "5小时用量", False)); root.addLayout(self._row("Weekly" if self._language == "en" else "每周用量", False))
         self.refresh_countdown()
 
+    def _row(self, label: str, compact: bool):
+        row = QHBoxLayout(); row.setSpacing(6); name = QLabel(label); name.setFixedWidth(32 if compact else 52)
+        bar = QProgressBar(); bar.setTextVisible(False); bar.setFixedWidth(64); value = QLabel("--%"); value.setFixedWidth(28); detail = QLabel("--")
+        row.addWidget(name); row.addWidget(bar); row.addWidget(value); row.addWidget(detail, 1)
+        if compact: row.addWidget(QLabel("⌄"))
+        self._rows.append((bar, value, detail)); return row
+
+    def set_mode(self, mode: DisplayMode) -> None:
+        if mode is not self._mode:
+            self._mode = mode; self._build()
+
+    def render(self, snapshot: UsageSnapshot, rates: tuple[int | None, int | None] = (None, None)) -> None:
+        self._snapshot = snapshot; self.refresh_countdown()
+
     def refresh_countdown(self) -> None:
-        if self._snapshot is None:
-            return
-        now = datetime.now()
-        for (bar, value, detail), allowance, rate in zip(self._rows, [self._snapshot.five_hour, self._snapshot.weekly], self._rates, strict=True):
-            bar.setValue(allowance.remaining_percent)
-            value.setText(f"{allowance.remaining_percent}%")
-            reset = format_reset_countdown(allowance.reset_at, allowance.raw_reset_text, now, self._language)
-            detail.setText(f"{reset} \u00b7 {format_rate(rate, self._language)}")
+        if self._snapshot is None: return
+        allowances = [self._snapshot.five_hour] if self._mode is DisplayMode.COMPACT else [self._snapshot.five_hour, self._snapshot.weekly]
+        for (bar, value, detail), allowance in zip(self._rows, allowances, strict=True):
+            color = usage_color(allowance.remaining_percent); bar.setValue(allowance.remaining_percent); bar.setStyleSheet(f"QProgressBar::chunk{{background:{color}}}"); value.setText(f"{allowance.remaining_percent}%"); value.setStyleSheet(f"QLabel{{color:{color};font-weight:600}}")
+            detail.setText(format_reset_countdown(allowance.reset_at, allowance.raw_reset_text, datetime.now(), self._language))
 
-    def _work_area(self):
-        screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
-        return screen.availableGeometry()
-
-    def _collapse(self, side: str) -> None:
-        self._edge_side = side
-        area = self._work_area()
-        y = min(max(self.y(), area.y()), area.bottom() - self._height + 1)
-        self._content.hide()
-        self.setFixedSize(6, self._height)
-        self.move(area.x() if side == "left" else area.right() - self.width() + 1, y)
-
-    def _expand(self) -> None:
-        if self._edge_side is None:
-            return
-        side = self._edge_side
-        area = self._work_area()
-        self.setFixedSize(self._full_width, self._height)
-        self._content.show()
-        self.move(area.x() if side == "left" else area.right() - self.width() + 1, self.y())
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            self._expand()
-            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-
-    def mouseMoveEvent(self, event):
-        if self._drag_offset:
-            self.move(event.globalPosition().toPoint() - self._drag_offset)
-
-    def mouseReleaseEvent(self, event):
-        if event.button() != Qt.LeftButton:
-            return
-        area = self._work_area()
-        side = snap_side(self.x() - area.x(), self.width(), area.width())
-        self._drag_offset = None
-        if side:
-            self._collapse(side)
-        else:
-            self._edge_side = None
-
-    def enterEvent(self, event):
-        self._expand()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event):
-        if self._edge_side:
-            self._collapse(self._edge_side)
-        super().leaveEvent(event)
+    def align_to_codex(self, rect) -> None:
+        screen = QApplication.primaryScreen(); area = screen.availableGeometry()
+        x = min(rect.right() - self.width() - 90, area.right() - self.width() - 8)
+        self.move(max(area.x() + 8, x), rect.top() + 4)
