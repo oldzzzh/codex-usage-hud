@@ -12,8 +12,8 @@
 
 - Support Windows 10/11 only in v1; do not add macOS code paths.
 - UI is always system-language Chinese or English; the two allowances are fixed at 5-hour and weekly.
-- Never use OCR, manual input, manual colors, UI clicking, focus stealing, or automatic opening of Codex’s usage surface.
-- If the reader cannot obtain real values, hide the HUD and use a rate-limited tray notification saying the installed Codex version is incompatible.
+- Never use manual input or manual colors. Automatically open the Codex usage surface when needed, read it, close only windows opened by this tool, and restore the prior foreground window.
+- Read UI Automation text first; if unavailable, recognize only the in-memory usage-window image. If two complete sync attempts fail, hide the HUD and show a rate-limited incompatible notification.
 - Install only for the current Windows user; no administrator permission, no silent self-update, and no background network telemetry.
 - Use MIT licensing, retain at most 30 days of local minimum-necessary snapshots, and keep diagnostic logs local until the user manually attaches them to an Issue.
 
@@ -228,7 +228,7 @@ Expected: PASS, including a test that removes points older than 30 days.
 
 Run: `git add src/codex_usage_hud/history.py tests/test_history.py; git commit -m "feat: store usage snapshots locally"`
 
-### Task 4: Build and run the read-only Codex UI Automation compatibility probe
+### Task 4: Build and run the automatic Codex usage synchronizer
 
 **Files:**
 - Create: `src/codex_usage_hud/uia_probe.py`
@@ -237,7 +237,7 @@ Run: `git add src/codex_usage_hud/history.py tests/test_history.py; git commit -
 
 **Interfaces:**
 - Produces `ProbeResult(state: ReaderState, five_hour_text: str | None, weekly_text: str | None, reason: str | None)`.
-- `probe_visible_usage_surface() -> ProbeResult` only enumerates accessible UIA text; it never calls an input, click, focus, or window-show API.
+- `sync_usage() -> ProbeResult` finds or opens the usage surface, reads UIA text first, recognizes its in-memory window image only when needed, closes only a tool-opened surface, and restores the prior foreground window.
 
 - [ ] **Step 1: Write failing extraction tests against supplied accessible text**
 
@@ -267,17 +267,17 @@ def classify_accessible_text(texts: Sequence[str]) -> ProbeResult:
     return ProbeResult(ReaderState.COMPATIBLE if has_five_hour and has_weekly else ReaderState.INCOMPATIBLE, None, None, None if has_five_hour and has_weekly else "allowance text not exposed")
 ```
 
-The adapter may call only `pywinauto.Desktop(backend="uia").windows()` and read window/control text properties. Do not call `.click_input()`, `.set_focus()`, `.show()`, `.type_keys()`, or any cursor API.
+The adapter must record whether it opened the surface, preserve the foreground window handle before synchronization, and restore that handle after completion. Text recognition receives an in-memory image only and must not write image files.
 
 - [ ] **Step 4: Verify unit tests and run the real probe manually**
 
 Run: `python -m pytest tests/test_uia_probe.py -q; python scripts/probe_usage.py --json`
 
-Expected: tests PASS; probe prints one JSON object with `compatible` or `incompatible`, never changes Codex focus or window visibility.
+Expected: tests PASS; synchronizer prints one JSON object with `compatible` or `incompatible`, closes only its own popup, restores the previous foreground window, and leaves no screenshot file.
 
 - [ ] **Step 5: Apply the hard gate**
 
-If the real probe is `incompatible`, commit the probe and stop implementation. Report the JSON evidence to the user and do not build a misleading automatic HUD. If `compatible`, commit with `git commit -m "feat: add read-only Codex compatibility probe"` and continue.
+If both UIA and in-memory recognition fail twice, commit the synchronizer and report incompatibility evidence. Otherwise commit with `git commit -m "feat: add automatic Codex usage synchronizer"` and continue.
 
 ### Task 5: Implement edge geometry and localized copy before GUI code
 
