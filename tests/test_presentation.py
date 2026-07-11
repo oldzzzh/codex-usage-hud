@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from codex_usage_hud.presentation import format_rate, format_reset_countdown
+from codex_usage_hud.presentation import format_rate, format_reset_countdown, usage_color
 
 
 def test_formats_precise_chinese_reset_countdown() -> None:
@@ -13,3 +13,10 @@ def test_formats_english_reset_countdown() -> None:
 
 def test_formats_known_consumption_rate() -> None:
     assert format_rate(3, "zh_CN") == "近30分钟 -3%"
+
+
+def test_usage_color_uses_exact_remaining_thresholds() -> None:
+    assert usage_color(51) == "#34C759"
+    assert usage_color(50) == "#FFCC00"
+    assert usage_color(20) == "#FF9500"
+    assert usage_color(9) == "#FF3B30"

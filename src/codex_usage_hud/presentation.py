@@ -3,6 +3,17 @@
 from datetime import datetime
 
 
+def usage_color(percent: int) -> str:
+    """Return the fixed Apple-system colour for a remaining allowance."""
+    if percent > 50:
+        return "#34C759"
+    if percent > 20:
+        return "#FFCC00"
+    if percent >= 10:
+        return "#FF9500"
+    return "#FF3B30"
+
+
 def format_reset_countdown(reset_at: datetime | None, fallback: str | None, now: datetime, language: str) -> str:
     if reset_at is None:
         return fallback or ("重置时间未识别" if language == "zh_CN" else "Reset time unavailable")
