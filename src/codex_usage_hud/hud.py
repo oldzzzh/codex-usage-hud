@@ -13,6 +13,7 @@ from .sync import UsageSnapshot
 class HudWindow(QWidget):
     def __init__(self, language: str, mode: DisplayMode = DisplayMode.COMPACT) -> None:
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.setWindowTitle("CodexUsageHUD")
         self._language, self._mode, self._snapshot = language, mode, None
         self._rows: list[tuple[QProgressBar, QLabel, QLabel]] = []
         self.setAttribute(Qt.WA_TranslucentBackground)
