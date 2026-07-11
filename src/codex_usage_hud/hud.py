@@ -59,6 +59,16 @@ class HudWindow(QWidget):
             detail.setText(format_reset_countdown(allowance.reset_at, allowance.raw_reset_text, datetime.now(), self._language))
 
     def align_to_codex(self, rect) -> None:
-        screen = QApplication.primaryScreen(); area = screen.availableGeometry()
-        x = min(rect.right() - self.width() - 90, area.right() - self.width() - 8)
-        self.move(max(area.x() + 8, x), rect.top() + 4)
+        # UI Automation rectangles are physical pixels, whereas Qt coordinates
+        # may be device-independent pixels. Position this native tool window in
+        # the same physical coordinate space to avoid high-DPI drift.
+        from ctypes import byref, c_long, windll
+
+        class RECT(__import__("ctypes").Structure):
+            _fields_ = [("left", c_long), ("top", c_long), ("right", c_long), ("bottom", c_long)]
+
+        current = RECT()
+        hwnd = int(self.winId())
+        windll.user32.GetWindowRect(hwnd, byref(current))
+        width = current.right - current.left
+        windll.user32.SetWindowPos(hwnd, -1, rect.right() - width - 90, rect.top() + 4, 0, 0, 0x0001 | 0x0010)
