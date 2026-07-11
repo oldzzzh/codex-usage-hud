@@ -24,9 +24,14 @@ The app is local and current-user only:
   open the Usage dialog.
 - If background reading cannot obtain fresh allowance data, the HUD keeps the
   last successful snapshot and updates the reset countdown locally.
+- If the last successful data is stale, Codex is not the foreground window, and
+  the user has been idle, the app may run one quiet opportunity sync.
 - The tray menu has `Sync now` for explicit manual sync. Manual sync may open
   Codex's Usage surface because the user requested it.
 - Display mode can be switched between Compact and Standard from the tray menu.
+- Appearance can be switched between Light, Dark, and System. Light is the
+  default because it blends better with Codex's toolbar.
+- Clicking the HUD also requests a manual sync.
 
 ## Run Locally
 
