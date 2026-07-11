@@ -2,12 +2,13 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Callable
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
-from .preferences import DisplayMode
+from .preferences import DisplayMode, ThemeMode
 from .presentation import format_reset_countdown, usage_color
 from .sync import UsageSnapshot
 
@@ -21,19 +22,53 @@ class _HudRow:
 
 
 class HudWindow(QWidget):
-    def __init__(self, language: str, mode: DisplayMode = DisplayMode.COMPACT) -> None:
+    def __init__(
+        self,
+        language: str,
+        mode: DisplayMode = DisplayMode.COMPACT,
+        theme: ThemeMode = ThemeMode.LIGHT,
+        on_sync_requested: Callable[[], None] | None = None,
+    ) -> None:
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setWindowTitle("CodexUsageHUD")
         self._language = language
         self._mode = mode
+        self._theme = theme
+        self._on_sync_requested = on_sync_requested
         self._snapshot: UsageSnapshot | None = None
         self._rows: list[_HudRow] = []
         self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setCursor(Qt.PointingHandCursor)
         self._build()
 
     @property
     def row_count(self) -> int:
         return len(self._rows)
+
+    @property
+    def theme_mode(self) -> ThemeMode:
+        return self._theme
+
+    def theme_tokens(self) -> dict[str, tuple[int, int, int, int]]:
+        if self._theme is ThemeMode.DARK:
+            return {
+                "background": (28, 32, 38, 255),
+                "border": (255, 255, 255, 34),
+                "icon": (245, 245, 247, 210),
+                "label": (245, 245, 247, 225),
+                "muted": (245, 245, 247, 178),
+                "dot": (245, 245, 247, 120),
+                "rail": (92, 99, 110, 150),
+            }
+        return {
+            "background": (245, 245, 247, 236),
+            "border": (0, 0, 0, 28),
+            "icon": (45, 50, 58, 185),
+            "label": (38, 42, 48, 218),
+            "muted": (75, 82, 92, 178),
+            "dot": (75, 82, 92, 115),
+            "rail": (198, 204, 212, 190),
+        }
 
     def visible_texts(self) -> list[str]:
         texts: list[str] = []
@@ -46,9 +81,15 @@ class HudWindow(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         rect = QRectF(0.5, 0.5, self.width() - 1, self.height() - 1)
-        painter.setBrush(QColor(28, 32, 38, 255))
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 1))
+        tokens = self.theme_tokens()
+        painter.setBrush(QColor(*tokens["background"]))
+        painter.setPen(QPen(QColor(*tokens["border"]), 1))
         painter.drawRoundedRect(rect, 10, 10)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.LeftButton and self._on_sync_requested:
+            self._on_sync_requested()
+        super().mouseReleaseEvent(event)
 
     def _build(self) -> None:
         old = self.layout()
@@ -81,18 +122,18 @@ class HudWindow(QWidget):
         icon = QLabel("◷" if compact or label in {"5小时", "5h"} else "□")
         icon.setFixedWidth(13)
         icon.setAlignment(Qt.AlignCenter)
-        icon.setStyleSheet("QLabel{color:rgba(245,245,247,210);font-family:'Segoe UI Symbol';font-size:12px}")
+        icon.setStyleSheet(self._label_style("icon", "Segoe UI Symbol"))
 
         name = QLabel(label)
         name.setFixedWidth(43 if self._language == "zh_CN" else 48)
         name.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
-        name.setStyleSheet("QLabel{color:rgba(245,245,247,225);font-family:'Segoe UI';font-size:11px;font-weight:600}")
+        name.setStyleSheet(self._label_style("label", weight=600))
 
         bar = QProgressBar()
         bar.setTextVisible(False)
         bar.setRange(0, 100)
         bar.setFixedSize(64, 4)
-        bar.setStyleSheet("QProgressBar{border:0;background:rgba(92,99,110,150);border-radius:2px} QProgressBar::chunk{border-radius:2px}")
+        bar.setStyleSheet(self._bar_style())
 
         value = QLabel("--%")
         value.setFixedWidth(32)
@@ -102,17 +143,17 @@ class HudWindow(QWidget):
         dot = QLabel("·")
         dot.setFixedWidth(5)
         dot.setAlignment(Qt.AlignCenter)
-        dot.setStyleSheet("QLabel{color:rgba(245,245,247,120);font-family:'Segoe UI';font-size:11px}")
+        dot.setStyleSheet(self._label_style("dot"))
 
         detail = QLabel("--")
         detail.setMinimumWidth(128)
         detail.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
-        detail.setStyleSheet("QLabel{color:rgba(245,245,247,178);font-family:'Segoe UI';font-size:11px}")
+        detail.setStyleSheet(self._label_style("muted"))
 
         chevron = QLabel("v")
         chevron.setFixedWidth(10)
         chevron.setAlignment(Qt.AlignCenter)
-        chevron.setStyleSheet("QLabel{color:rgba(245,245,247,210);font-family:'Segoe UI';font-size:11px;font-weight:600}")
+        chevron.setStyleSheet(self._label_style("icon", weight=600))
 
         row.addWidget(icon)
         row.addWidget(name)
@@ -129,6 +170,12 @@ class HudWindow(QWidget):
             self._mode = mode
             self._build()
 
+    def set_theme(self, theme: ThemeMode) -> None:
+        if theme is not self._theme:
+            self._theme = theme
+            self._build()
+            self.update()
+
     def render(self, snapshot: UsageSnapshot, rates: tuple[int | None, int | None] = (None, None)) -> None:
         self._snapshot = snapshot
         self.refresh_countdown()
@@ -140,13 +187,20 @@ class HudWindow(QWidget):
         for row, allowance in zip(self._rows, allowances, strict=True):
             color = usage_color(allowance.remaining_percent)
             row.bar.setValue(allowance.remaining_percent)
-            row.bar.setStyleSheet(
-                "QProgressBar{border:0;background:rgba(92,99,110,150);border-radius:2px}"
-                f" QProgressBar::chunk{{background:{color};border-radius:2px}}"
-            )
+            row.bar.setStyleSheet(self._bar_style(color))
             row.value.setText(f"{allowance.remaining_percent}%")
             row.value.setStyleSheet(f"QLabel{{color:{color};font-family:'Segoe UI';font-size:11px;font-weight:600}}")
             row.detail.setText(format_reset_countdown(allowance.reset_at, allowance.raw_reset_text, datetime.now(), self._language))
+
+    def _label_style(self, token: str, family: str = "Segoe UI", weight: int | None = None) -> str:
+        r, g, b, a = self.theme_tokens()[token]
+        weight_rule = f";font-weight:{weight}" if weight else ""
+        return f"QLabel{{color:rgba({r},{g},{b},{a});font-family:'{family}';font-size:11px{weight_rule}}}"
+
+    def _bar_style(self, fill: str | None = None) -> str:
+        r, g, b, a = self.theme_tokens()["rail"]
+        chunk = f"background:{fill};" if fill else ""
+        return f"QProgressBar{{border:0;background:rgba({r},{g},{b},{a});border-radius:2px}} QProgressBar::chunk{{{chunk}border-radius:2px}}"
 
     def align_to_codex(self, rect) -> None:
         # UI Automation rectangles are physical pixels, whereas Qt coordinates
