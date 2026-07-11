@@ -109,10 +109,10 @@ class HudWindow(QWidget):
         detail.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
         detail.setStyleSheet("QLabel{color:rgba(245,245,247,178);font-family:'Segoe UI';font-size:11px}")
 
-        chevron = QLabel("⌄")
+        chevron = QLabel("v")
         chevron.setFixedWidth(10)
         chevron.setAlignment(Qt.AlignCenter)
-        chevron.setStyleSheet("QLabel{color:rgba(245,245,247,210);font-family:'Segoe UI Symbol';font-size:12px;font-weight:600}")
+        chevron.setStyleSheet("QLabel{color:rgba(245,245,247,210);font-family:'Segoe UI';font-size:11px;font-weight:600}")
 
         row.addWidget(icon)
         row.addWidget(name)
