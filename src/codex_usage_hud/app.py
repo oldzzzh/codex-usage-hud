@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtGui import QAction, QDesktopServices
+from PySide6.QtGui import QAction, QDesktopServices, QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
 
 from .history import SnapshotStore, UsagePoint, consumption_rate
@@ -19,6 +19,16 @@ from .sync import UsageSnapshot, background_sync_from_codex, sync_from_codex
 
 def _data_folder() -> Path:
     return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "CodexUsageHUD"
+
+
+def _resource_path(relative_path: str) -> Path:
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+    return base / relative_path
+
+
+def app_icon() -> QIcon:
+    icon_path = _resource_path("assets/icon/pocket-codex.ico")
+    return QIcon(str(icon_path)) if icon_path.exists() else QIcon()
 
 
 def _rates(store: SnapshotStore, snapshot: UsageSnapshot) -> tuple[int | None, int | None]:
@@ -50,6 +60,9 @@ def _align_to_codex(hud: HudWindow) -> None:
 
 def main() -> int:
     app = QApplication(sys.argv)
+    icon = app_icon()
+    if not icon.isNull():
+        app.setWindowIcon(icon)
     language = system_language()
     folder = _data_folder()
     preferences = PreferenceStore(folder / "preferences.json")
@@ -88,7 +101,8 @@ def main() -> int:
     hud.move(app.primaryScreen().availableGeometry().right() - hud.width() - 20, 24)
     refresh()
 
-    tray = QSystemTrayIcon(app.style().standardIcon(QStyle.SP_ComputerIcon), app)
+    tray_icon = icon if not icon.isNull() else app.style().standardIcon(QStyle.SP_ComputerIcon)
+    tray = QSystemTrayIcon(tray_icon, app)
     menu = QMenu()
     mode_menu = menu.addMenu("显示模式" if language == "zh_CN" else "Display Mode")
     compact = QAction("极简" if language == "zh_CN" else "Compact", tray)

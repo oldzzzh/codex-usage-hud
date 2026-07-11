@@ -6,6 +6,7 @@ PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 OutputDir=..\dist
 OutputBaseFilename=CodexUsageHUD-Setup
+SetupIconFile=..\assets\icon\pocket-codex.ico
 
 [Files]
 Source: "..\dist\CodexUsageHUD\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
