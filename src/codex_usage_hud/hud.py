@@ -62,16 +62,12 @@ class HudWindow(QWidget):
         # UI Automation rectangles are physical pixels, whereas Qt coordinates
         # may be device-independent pixels. Position this native tool window in
         # the same physical coordinate space to avoid high-DPI drift.
-        from ctypes import byref, c_long, windll
-        from ctypes import wintypes
+        import win32con
+        import win32gui
 
-        class RECT(__import__("ctypes").Structure):
-            _fields_ = [("left", c_long), ("top", c_long), ("right", c_long), ("bottom", c_long)]
-
-        current = RECT()
-        hwnd = wintypes.HWND(int(self.winId()))
-        windll.user32.GetWindowRect.argtypes = (wintypes.HWND, __import__("ctypes").POINTER(RECT))
-        windll.user32.SetWindowPos.argtypes = (wintypes.HWND, wintypes.HWND, c_long, c_long, c_long, c_long, wintypes.UINT)
-        windll.user32.GetWindowRect(hwnd, byref(current))
-        width = current.right - current.left
-        windll.user32.SetWindowPos(hwnd, wintypes.HWND(-1), rect.right() - width - 90, rect.top() + 4, 0, 0, 0x0001 | 0x0010)
+        left, _top, right, _bottom = win32gui.GetWindowRect(int(self.winId()))
+        win32gui.SetWindowPos(
+            int(self.winId()), win32con.HWND_TOPMOST,
+            rect.right() - (right - left) - 90, rect.top() + 4, 0, 0,
+            win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE,
+        )
