@@ -17,5 +17,5 @@ def test_standard_mode_has_two_rows() -> None:
     hud = HudWindow("en", DisplayMode.STANDARD)
     assert hud.row_count == 2
     assert 36 <= hud.height() <= 44
-    assert hud.width() >= 260
+    assert hud.width() >= 340
     hud.close()

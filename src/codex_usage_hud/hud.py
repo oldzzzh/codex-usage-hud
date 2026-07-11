@@ -60,10 +60,10 @@ class HudWindow(QWidget):
         root.setContentsMargins(9, 3, 9, 3)
         root.setSpacing(1)
         if self._mode is DisplayMode.COMPACT:
-            self.setFixedSize(286, 20)
+            self.setFixedSize(344, 20)
             root.addLayout(self._row(self._label("five_hour"), compact=True))
         else:
-            self.setFixedSize(300, 44)
+            self.setFixedSize(352, 44)
             root.addLayout(self._row(self._label("five_hour"), compact=False))
             root.addLayout(self._row(self._label("weekly"), compact=False))
         self.refresh_countdown()
@@ -76,7 +76,7 @@ class HudWindow(QWidget):
     def _row(self, label: str, compact: bool) -> QHBoxLayout:
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(7)
+        row.setSpacing(6)
 
         icon = QLabel("◷" if compact or label in {"5小时", "5h"} else "□")
         icon.setFixedWidth(13)
@@ -91,7 +91,7 @@ class HudWindow(QWidget):
         bar = QProgressBar()
         bar.setTextVisible(False)
         bar.setRange(0, 100)
-        bar.setFixedSize(66, 4)
+        bar.setFixedSize(64, 4)
         bar.setStyleSheet("QProgressBar{border:0;background:rgba(92,99,110,150);border-radius:2px} QProgressBar::chunk{border-radius:2px}")
 
         value = QLabel("--%")
@@ -105,7 +105,7 @@ class HudWindow(QWidget):
         dot.setStyleSheet("QLabel{color:rgba(245,245,247,120);font-family:'Segoe UI';font-size:11px}")
 
         detail = QLabel("--")
-        detail.setMinimumWidth(85)
+        detail.setMinimumWidth(128)
         detail.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
         detail.setStyleSheet("QLabel{color:rgba(245,245,247,178);font-family:'Segoe UI';font-size:11px}")
 

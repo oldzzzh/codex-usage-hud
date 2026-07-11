@@ -70,8 +70,8 @@ def test_toolbar_geometry_keeps_complete_reset_text_visible() -> None:
     app.processEvents()
 
     assert compact.height() <= 20
-    assert compact.width() >= 260
+    assert compact.width() >= 340
     assert 36 <= standard.height() <= 44
-    assert standard.width() >= 260
+    assert standard.width() >= 340
     compact.close()
     standard.close()
