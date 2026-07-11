@@ -33,7 +33,7 @@ def test_hud_defaults_to_light_theme_and_can_switch_to_dark() -> None:
     hud = HudWindow("en")
 
     assert hud.theme_mode is ThemeMode.LIGHT
-    assert hud.theme_tokens()["background"] == (245, 245, 247, 236)
+    assert hud.theme_tokens()["background"] == (245, 245, 247, 252)
 
     hud.set_theme(ThemeMode.DARK)
 

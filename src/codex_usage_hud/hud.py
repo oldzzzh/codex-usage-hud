@@ -8,6 +8,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
+from .geometry import toolbar_position
 from .preferences import DisplayMode, ThemeMode
 from .presentation import format_reset_countdown, usage_color
 from .sync import UsageSnapshot
@@ -61,7 +62,7 @@ class HudWindow(QWidget):
                 "rail": (92, 99, 110, 150),
             }
         return {
-            "background": (245, 245, 247, 236),
+            "background": (245, 245, 247, 252),
             "border": (0, 0, 0, 28),
             "icon": (45, 50, 58, 185),
             "label": (38, 42, 48, 218),
@@ -210,11 +211,12 @@ class HudWindow(QWidget):
         import win32gui
 
         left, _top, right, _bottom = win32gui.GetWindowRect(int(self.winId()))
+        x, y = toolbar_position(rect.right, rect.top, right - left)
         win32gui.SetWindowPos(
             int(self.winId()),
             win32con.HWND_TOPMOST,
-            rect.right - (right - left) - 90,
-            rect.top + 4,
+            x,
+            y,
             0,
             0,
             win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE,
