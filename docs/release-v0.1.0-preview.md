@@ -87,10 +87,11 @@ artifacts when a `v*` tag is pushed.
 
 ## SHA256
 
-For the latest local portable build:
+For the latest local build:
 
 ```text
-F53741E6DBD5A1BC6F67FB4CAA088A8D39A70847CD40300225C00540FD61EFD2  CodexUsageHUD-portable.zip
+F61CF14D03F5A42D819D5980C1BF9F14FE51CA02FE5F4100938F39607FC13AD0  CodexUsageHUD-Setup.exe
+C9941EA7F56CDC2388BD13A6069F6FEF724044AB496ECDDA673E0BD8A7B27486  CodexUsageHUD-portable.zip
 ```
 
 Regenerate `dist/SHA256SUMS.txt` after every release build and use the generated
