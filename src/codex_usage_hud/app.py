@@ -52,12 +52,9 @@ def main() -> int:
         store.append(UsagePoint("weekly", snapshot.weekly.remaining_percent, snapshot.weekly.observed_at))
         hud.render(snapshot, _rates(store, snapshot))
         hud.show()
-        try:
-            from pywinauto import Desktop
-            codex = next(item for item in Desktop(backend="uia").windows() if item.window_text() in {"ChatGPT", "Codex"})
-            hud.align_to_codex(codex.rectangle())
-        except Exception:
-            pass
+        from pywinauto import Desktop
+        codex = next(item for item in Desktop(backend="uia").windows() if item.window_text() in {"ChatGPT", "Codex"})
+        hud.align_to_codex(codex.rectangle())
 
     hud.move(app.primaryScreen().availableGeometry().right() - hud.width() - 20, 24)
     refresh()

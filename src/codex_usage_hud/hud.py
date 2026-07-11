@@ -68,6 +68,6 @@ class HudWindow(QWidget):
         left, _top, right, _bottom = win32gui.GetWindowRect(int(self.winId()))
         win32gui.SetWindowPos(
             int(self.winId()), win32con.HWND_TOPMOST,
-            rect.right() - (right - left) - 90, rect.top() + 4, 0, 0,
+            rect.right - (right - left) - 90, rect.top + 4, 0, 0,
             win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE,
         )
