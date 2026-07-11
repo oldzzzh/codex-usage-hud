@@ -26,7 +26,10 @@ Required visual traits:
 - Progress rail is thin: about 60-70 px wide and 4 px high.
 - Text hierarchy is quiet: labels and reset time are secondary; percent carries
   the state colour.
+- Labels are short and never include the word "usage" / "用量" inside the HUD.
 - The component must still be readable on light and dark Codex themes.
+- Reset countdown text must be fully visible. Truncated strings such as
+  `4小时27分` when the intended value is `4小时27分后重置` are not acceptable.
 
 The current screenshot with loose text and thick green bars is explicitly not
 acceptable.
@@ -37,17 +40,40 @@ Compact mode:
 
 - One row only.
 - Shows the 5-hour allowance.
-- Target logical size: about 160-180 px wide and no more than 20 px tall.
+- Target logical size: wide enough to show the full localized reset text, with
+  no more than 20 px height.
 
 Standard mode:
 
 - Two rows inside one capsule.
 - Row 1 shows the 5-hour allowance.
 - Row 2 shows the weekly allowance.
-- Target logical size: about 180-220 px wide and 36-44 px tall.
+- Target logical size: wide enough to show the full localized reset text, with
+  36-44 px height.
 
 The user can freely switch compact and standard from the tray menu. The choice
 must persist locally.
+
+## Localized HUD Copy
+
+The HUD supports both Chinese and English display text. The app may keep using
+the system language automatically, but the implementation must define complete
+copy for both languages.
+
+Chinese HUD labels:
+
+- 5-hour row: `5小时`
+- weekly row: `每周`
+- reset countdown: full text such as `4小时27分后重置` or `5天22小时后重置`
+
+English HUD labels:
+
+- 5-hour row: `5h`
+- weekly row: `Weekly`
+- reset countdown: full text such as `resets in 4h 27m` or `resets in 5d 22h`
+
+The strings `5小时用量`, `每周用量`, `5-hour usage`, and `weekly usage` must not
+appear inside the HUD capsule.
 
 ## Colours
 
@@ -114,6 +140,8 @@ Small-size acceptance:
   screenshot before calling the UI complete.
 - The live HUD has the capsule container, icons, thin rails, percent, reset
   text, and chevron.
+- The HUD labels are `5小时` / `每周` in Chinese and `5h` / `Weekly` in English.
+- The full reset countdown is visible in both compact and standard modes.
 - Compact and standard mode can be selected freely and persist after restart.
 - Automatic refresh does not call focus-changing or click-based Codex actions.
 - The tray exposes an explicit manual "Sync now" action for disruptive sync.
