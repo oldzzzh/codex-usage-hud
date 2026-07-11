@@ -16,5 +16,6 @@ def test_standard_mode_has_two_rows() -> None:
     app = QApplication.instance() or QApplication([])
     hud = HudWindow("en", DisplayMode.STANDARD)
     assert hud.row_count == 2
-    assert 72 <= hud.height() <= 84
+    assert 36 <= hud.height() <= 44
+    assert hud.width() >= 260
     hud.close()
