@@ -8,7 +8,7 @@ def test_formats_precise_chinese_reset_countdown() -> None:
 
 
 def test_formats_english_reset_countdown() -> None:
-    assert format_reset_countdown(datetime(2026, 7, 13, 1, 1), None, datetime(2026, 7, 11, 21, 1), "en") == "1d 4h until reset"
+    assert format_reset_countdown(datetime(2026, 7, 13, 1, 1), None, datetime(2026, 7, 11, 21, 1), "en") == "resets in 1d 4h"
 
 
 def test_formats_known_consumption_rate() -> None:
