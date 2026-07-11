@@ -17,6 +17,7 @@ python -m venv .venv
 ## Privacy
 
 The app does not upload usage data, prompts, source code, chats, or screenshots. Usage-window images are never written to disk.
+See [PRIVACY.md](PRIVACY.md) for details.
 
 ## License
 
