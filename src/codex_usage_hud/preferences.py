@@ -46,7 +46,7 @@ class PreferenceStore:
 
     def _read(self) -> dict[str, str]:
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(self.path.read_text(encoding="utf-8-sig"))
             return data if isinstance(data, dict) else {}
         except (FileNotFoundError, OSError, json.JSONDecodeError):
             return {}

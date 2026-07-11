@@ -35,7 +35,9 @@ def _allowance(name: str, lines: list[str], now: datetime) -> AllowanceSnapshot 
     # The dialog also has an action called "Reset allowance available once".
     # Only a line that the reset parser recognises represents the next reset.
     reset_text = next((line for line in lines if parse_reset_text(line, now) is not None), None)
-    return AllowanceSnapshot(name, percent, now, parse_reset_text(reset_text or "", now), reset_text)
+    if reset_text is None:
+        return None
+    return AllowanceSnapshot(name, percent, now, parse_reset_text(reset_text, now), reset_text)
 
 
 def extract_usage_snapshot(texts: list[str], now: datetime) -> UsageSnapshot | None:

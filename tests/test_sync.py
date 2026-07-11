@@ -26,6 +26,21 @@ def test_rejects_partial_usage_text() -> None:
     assert extract_usage_snapshot(["5 小时使用限制", "剩余 28%"], datetime(2026, 7, 11, 18, 0)) is None
 
 
+def test_rejects_allowance_text_without_reset_times() -> None:
+    assert (
+        extract_usage_snapshot(
+            [
+                "5 小时使用限制",
+                "剩余 28%",
+                "每周使用限额",
+                "剩余 89%",
+            ],
+            datetime(2026, 7, 11, 18, 0),
+        )
+        is None
+    )
+
+
 def test_extracts_reset_time_before_repeated_progress_label_and_ignores_reset_option() -> None:
     snapshot = extract_usage_snapshot(
         [
